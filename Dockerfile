@@ -21,7 +21,7 @@ RUN apt-get update && \
 # reach the image — this layer is cached on the command text, so a floating
 # branch would keep serving the first build forever.
 RUN cargo install --git https://github.com/petlyai/agent-master.git \
-      --rev 761569ba651a6bac8b0958a89f5aa5d5018099ab agent-master --root /out
+      --rev 53de230833ce6693eee0da3726c69a27b3cb0b55 agent-master --locked --root /out
 
 
 FROM ubuntu:24.04
@@ -52,12 +52,8 @@ RUN for swap in \
     apt-get purge -y --auto-remove gnupg && \
     rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g @anthropic-ai/claude-code@2.1.311 && \
+RUN npm install -g @anthropic-ai/claude-code@2.1.311 @openai/codex@0.177.4 bun@1.4.4 && \
     npm cache clean --force
-
-RUN curl -fsSL https://bun.sh/install | bash && \
-    mv /root/.bun/bin/bun /usr/local/bin/bun && \
-    rm -rf /root/.bun
 
 COPY --from=agent-master /out/bin/svora-am /usr/local/bin/svora-am
 RUN svora-am --help >/dev/null
@@ -77,10 +73,6 @@ RUN chmod 0755 /usr/local/bin/entrypoint.sh
 USER agent
 WORKDIR /workdir
 
-# Host supervisor owns FUSE, WS and the cloud session. The container runs
-# agent-master, and agent-master starts claude (and whatever bun-backed plugin
-# servers claude itself spawns). The entrypoint wrapper sources the FUSE-served
-# `.claude/env` (merged env loadout-items) into the process environment, then
-# execs what the `docker run` invocation asked for — the host builds that from
-# the agent's loadout snapshot.
+RUN codex --version && codex app-server --help >/dev/null && claude --version && bun --version
+
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
